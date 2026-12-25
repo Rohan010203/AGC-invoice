@@ -169,7 +169,16 @@ el("resendConfirmation").addEventListener("click", async () => {
     message.textContent = "If this account still needs confirmation, a new email has been sent. Check your inbox and spam folder."; message.className = "alert success"; message.hidden = false;
   } catch (error) { message.textContent = error.message || "Could not resend the confirmation email."; message.className = "alert error"; message.hidden = false; }
 });
-el("accountAction").addEventListener("click", async () => { if (currentUser) await client.auth.signOut(); else window.scrollTo({ top: 0, behavior: "smooth" }); });
+el("accountAction").addEventListener("click", async () => {
+  if (currentUser) {
+    await client.auth.signOut();
+    return;
+  }
+  el("authView").hidden = false;
+  el("appView").hidden = true;
+  el("authView").scrollIntoView({ behavior: "smooth", block: "center" });
+  el("authForm").elements.email.focus({ preventScroll: true });
+});
 el("addRow").addEventListener("click", () => addRow()); el("discount").addEventListener("input", calculate); document.querySelector('[name="advance_received"]').addEventListener("input", calculate);
 el("invoiceForm").addEventListener("submit", async (event) => {
   event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
