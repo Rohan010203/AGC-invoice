@@ -49,7 +49,9 @@ function addRow(name = "", qty = 1, rate = "") {
 function calculate() {
   const subtotal = [...document.querySelectorAll("#serviceRows .service-row")].reduce((sum, row) => sum + Number(row.children[1].value || 0) * Number(row.children[2].value || 0), 0);
   const discount = Number(el("discount")?.value || 0);
-  el("subtotal").textContent = money(subtotal); el("discountView").textContent = money(discount); el("grandTotal").textContent = money(Math.max(0, subtotal - discount));
+  const advance = Number(document.querySelector('[name="advance_received"]')?.value || 0);
+  el("subtotal").textContent = money(subtotal); el("discountView").textContent = money(discount);
+  el("advanceView").textContent = money(advance); el("balanceDue").textContent = money(Math.max(0, subtotal - discount - advance));
 }
 function nextInvoiceNumber() {
   const max = invoices.reduce((highest, row) => Math.max(highest, Number(String(row.invoice_no).match(/(\d+)$/)?.[1] || 0)), 0);
@@ -88,7 +90,8 @@ async function downloadInvoiceImage(id, invoiceNo) {
 }
 async function showInvoice(id) {
   const data = await api(`/api/invoices/${encodeURIComponent(id)}`); const row = data.invoice; const items = row.items_json || [];
-  el("detailView").innerHTML = `<div class="detail-head"><div><p class="eyebrow">INVOICE</p><h1>${escapeHtml(row.invoice_no)}</h1><p>${escapeHtml(row.client_name)} · ${escapeHtml(row.invoice_date)}</p></div><span class="status ${statusClass(row.payment_status)}">${escapeHtml(row.payment_status)}</span></div><section class="panel"><div class="detail-summary"><div><span>Client</span><b>${escapeHtml(row.client_name)}</b><small>${escapeHtml(row.client_phone)} · ${escapeHtml(row.client_address)}</small></div><div><span>Total amount</span><b class="amount">${money(row.total)}</b></div></div><div class="section-title">Invoice items</div><div class="table-wrap"><table><thead><tr><th>Service</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${items.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.qty)}</td><td>${money(item.rate)}</td><td>${money(Number(item.qty) * Number(item.rate))}</td></tr>`).join("")}</tbody></table></div><div class="totals-text"><p>Subtotal <b>${money(row.subtotal)}</b></p><p>Advance received <b>${money(row.advance_received)}</b></p><p>Discount <b>${money(row.discount)}</b></p><p class="total-line">Total <b>${money(row.total)}</b></p></div><p class="muted">Payment mode: ${escapeHtml(row.payment_mode || "Not specified")}</p></section><div class="bottom-actions"><button class="btn primary" id="downloadImage">Download invoice image ↓</button><a class="btn outline" href="#create">Create another invoice</a><a href="#history">Invoice history</a></div>`;
+  const balanceDue = Math.max(0, Number(row.total) - Number(row.advance_received || 0));
+  el("detailView").innerHTML = `<div class="detail-head"><div><p class="eyebrow">INVOICE</p><h1>${escapeHtml(row.invoice_no)}</h1><p>${escapeHtml(row.client_name)} · ${escapeHtml(row.invoice_date)}</p></div><span class="status ${statusClass(row.payment_status)}">${escapeHtml(row.payment_status)}</span></div><section class="panel"><div class="detail-summary"><div><span>Client</span><b>${escapeHtml(row.client_name)}</b><small>${escapeHtml(row.client_phone)} · ${escapeHtml(row.client_address)}</small></div><div><span>Total</span><b class="amount">${money(balanceDue)}</b></div></div><div class="section-title">Invoice items</div><div class="table-wrap"><table><thead><tr><th>Service</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${items.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.qty)}</td><td>${money(item.rate)}</td><td>${money(Number(item.qty) * Number(item.rate))}</td></tr>`).join("")}</tbody></table></div><div class="totals-text"><p>Subtotal <b>${money(row.subtotal)}</b></p><p>Advance received <b>− ${money(row.advance_received)}</b></p><p>Discount <b>− ${money(row.discount)}</b></p><p class="total-line">Total <b>${money(balanceDue)}</b></p></div><p class="muted">Payment mode: ${escapeHtml(row.payment_mode || "Not specified")}</p></section><div class="bottom-actions"><button class="btn primary" id="downloadImage">Download</button><a class="btn outline" href="#create">Create another invoice</a><a href="#history">Invoice history</a></div>`;
   el("downloadImage").addEventListener("click", async () => {
     try { await downloadInvoiceImage(id, row.invoice_no); }
     catch (error) { notify(error.message, "error"); }
@@ -148,7 +151,7 @@ el("resendConfirmation").addEventListener("click", async () => {
   } catch (error) { message.textContent = error.message || "Could not resend the confirmation email."; message.className = "alert error"; message.hidden = false; }
 });
 el("accountAction").addEventListener("click", async () => { if (currentUser) await client.auth.signOut(); else window.scrollTo({ top: 0, behavior: "smooth" }); });
-el("addRow").addEventListener("click", () => addRow()); el("discount").addEventListener("input", calculate);
+el("addRow").addEventListener("click", () => addRow()); el("discount").addEventListener("input", calculate); document.querySelector('[name="advance_received"]').addEventListener("input", calculate);
 el("invoiceForm").addEventListener("submit", async (event) => {
   event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
   const names = data.getAll("service_name[]"); const quantities = data.getAll("qty[]"); const rates = data.getAll("rate[]");
