@@ -105,9 +105,18 @@ el("authForm").addEventListener("submit", async (event) => {
   try {
     const result = signupMode ? await client.auth.signUp({ email, password }) : await client.auth.signInWithPassword({ email, password });
     if (result.error) throw result.error;
+    if (signupMode && result.data.user?.identities?.length === 0) {
+      message.textContent = "An account with this email already exists. Sign in, or resend the confirmation email if it is not verified."; message.className = "alert error"; message.hidden = false; return;
+    }
     if (signupMode && !result.data.session) { message.textContent = "Check your email to confirm your account, then sign in."; message.hidden = false; return; }
     setAuthenticated(result.data.user);
-  } catch (error) { message.textContent = error.message || "Sign-in failed."; message.className = "alert error"; message.hidden = false; }
+  } catch (error) {
+    const errorText = error.message || "Sign-in failed.";
+    message.textContent = signupMode && /already registered|user already exists/i.test(errorText)
+      ? "An account with this email already exists. Sign in, or resend the confirmation email if it is not verified."
+      : errorText;
+    message.className = "alert error"; message.hidden = false;
+  }
 });
 el("resendConfirmation").addEventListener("click", async () => {
   const email = el("authForm").elements.email.value.trim(); const message = el("authMessage"); message.hidden = true;
