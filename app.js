@@ -105,10 +105,6 @@ async function downloadInvoiceImage(id, invoice) {
     const url = URL.createObjectURL(image); const link = document.createElement("a");
     link.href = url; link.download = `${invoice.invoice_no}.png`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } finally {
-    // Some PDF.js builds expose a document proxy without a destroy method.
-    // The rendered canvas is already exported, so cleanup is best-effort.
-    if (typeof pdfDocument.destroy === "function") await pdfDocument.destroy();
   }
 }
 async function showInvoice(id) {
