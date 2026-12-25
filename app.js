@@ -74,13 +74,20 @@ async function showInvoice(id) {
     catch (error) { notify(error.message, "error"); }
   });
 }
+function showProfile(user) {
+  const metadata = user.user_metadata || {};
+  const displayName = metadata.full_name || metadata.name || "Your account";
+  const createdAt = user.created_at ? new Date(user.created_at).toLocaleDateString() : "Not available";
+  el("profileView").innerHTML = `<div class="detail-head"><div><p class="eyebrow">ACCOUNT</p><h1>Profile</h1><p>Your signed-in Invoice Studio account.</p></div></div><section class="panel profile-card"><div class="profile-avatar" aria-hidden="true">${escapeHtml((user.email || "A").slice(0, 1).toUpperCase())}</div><div class="profile-info"><h2>${escapeHtml(displayName)}</h2><p>${escapeHtml(user.email || "Email unavailable")}</p></div><div class="profile-details"><div><span>Email</span><b>${escapeHtml(user.email || "Not available")}</b></div><div><span>Account created</span><b>${escapeHtml(createdAt)}</b></div></div></section>`;
+}
 async function renderRoute() {
   clearNotice(); if (!currentUser) return;
   el("homeView").hidden = true; el("historyView").hidden = true; el("profileView").hidden = true; el("detailView").hidden = true;
   const route = location.hash.replace(/^#/, "") || "create";
   try {
     if (route.startsWith("invoice/")) { await showInvoice(decodeURIComponent(route.slice(8))); el("detailView").hidden = false; }
-    else if (route === "profile") { const metadata = currentUser.user_metadata || {}; const displayName = metadata.full_name || metadata.name || "Your account"; const createdAt = currentUser.created_at ? new Date(currentUser.created_at).toLocaleDateString() : "Not available"; el("profileView").innerHTML = `<div class="detail-head"><div><p class="eyebrow">ACCOUNT</p><h1>Profile</h1><p>Your signed-in Invoice Studio account.</p></div></div><section class="panel profile-card"><div class="profile-avatar" aria-hidden="true">${escapeHtml((currentUser.email || "A").slice(0, 1).toUpperCase())}</div><div class="profile-info"><h2>${escapeHtml(displayName)}</h2><p>${escapeHtml(currentUser.email || "Email unavailable")}</p></div><div class="profile-details"><div><span>Email</span><b>${escapeHtml(currentUser.email || "Not available")}</b></div><div><span>Account created</span><b>${escapeHtml(createdAt)}</b></div></div></section>`; el("profileView").hidden = false; }    else if (route === "history") { await loadInvoices(); el("historyView").hidden = false; }
+    else if (route === "profile") { showProfile(currentUser); el("profileView").hidden = false; }
+    else if (route === "history") { await loadInvoices(); el("historyView").hidden = false; }
     else { await loadInvoices(); resetForm(); el("homeView").hidden = false; }
   } catch (error) { notify(error.message, "error"); el("homeView").hidden = false; }
 }
@@ -101,6 +108,15 @@ el("authForm").addEventListener("submit", async (event) => {
     if (signupMode && !result.data.session) { message.textContent = "Check your email to confirm your account, then sign in."; message.hidden = false; return; }
     setAuthenticated(result.data.user);
   } catch (error) { message.textContent = error.message || "Sign-in failed."; message.className = "alert error"; message.hidden = false; }
+});
+el("resendConfirmation").addEventListener("click", async () => {
+  const email = el("authForm").elements.email.value.trim(); const message = el("authMessage"); message.hidden = true;
+  if (!email) { message.textContent = "Enter your email address first."; message.className = "alert error"; message.hidden = false; return; }
+  try {
+    const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${location.origin}${location.pathname}` } });
+    if (error) throw error;
+    message.textContent = "If this account still needs confirmation, a new email has been sent. Check your inbox and spam folder."; message.className = "alert success"; message.hidden = false;
+  } catch (error) { message.textContent = error.message || "Could not resend the confirmation email."; message.className = "alert error"; message.hidden = false; }
 });
 el("accountAction").addEventListener("click", async () => { if (currentUser) await client.auth.signOut(); else window.scrollTo({ top: 0, behavior: "smooth" }); });
 el("addRow").addEventListener("click", () => addRow()); el("discount").addEventListener("input", calculate);
