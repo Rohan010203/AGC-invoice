@@ -66,11 +66,31 @@ async function loadInvoices() {
   el("recentInvoices").innerHTML = tableRows(invoices.slice(0, 8)); el("allInvoices").innerHTML = tableRows(invoices);
   if (!el("invoiceForm").elements.invoice_no.value) resetForm();
 }
+async function downloadInvoiceImage(id, invoiceNo) {
+  const pdfResponse = await api(`/api/invoices/${encodeURIComponent(id)}/pdf`);
+  const pdfjs = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs";
+  const pdfDocument = await pdfjs.getDocument({ data: new Uint8Array(await pdfResponse.arrayBuffer()) }).promise;
+  try {
+    const page = await pdfDocument.getPage(1);
+    const viewport = page.getViewport({ scale: 2.5 });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("Could not prepare the invoice image.");
+    await page.render({ canvasContext: context, viewport, background: "#ffffff" }).promise;
+    const image = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!image) throw new Error("Could not export the invoice image.");
+    const url = URL.createObjectURL(image); const link = document.createElement("a");
+    link.href = url; link.download = `${invoiceNo}.png`; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } finally { await pdfDocument.destroy(); }
+}
 async function showInvoice(id) {
   const data = await api(`/api/invoices/${encodeURIComponent(id)}`); const row = data.invoice; const items = row.items_json || [];
-  el("detailView").innerHTML = `<div class="detail-head"><div><p class="eyebrow">INVOICE</p><h1>${escapeHtml(row.invoice_no)}</h1><p>${escapeHtml(row.client_name)} · ${escapeHtml(row.invoice_date)}</p></div><span class="status ${statusClass(row.payment_status)}">${escapeHtml(row.payment_status)}</span></div><section class="panel"><div class="detail-summary"><div><span>Client</span><b>${escapeHtml(row.client_name)}</b><small>${escapeHtml(row.client_phone)} · ${escapeHtml(row.client_address)}</small></div><div><span>Total amount</span><b class="amount">${money(row.total)}</b></div></div><div class="section-title">Invoice items</div><div class="table-wrap"><table><thead><tr><th>Service</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${items.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.qty)}</td><td>${money(item.rate)}</td><td>${money(Number(item.qty) * Number(item.rate))}</td></tr>`).join("")}</tbody></table></div><div class="totals-text"><p>Subtotal <b>${money(row.subtotal)}</b></p><p>Advance received <b>${money(row.advance_received)}</b></p><p>Discount <b>${money(row.discount)}</b></p><p class="total-line">Total <b>${money(row.total)}</b></p></div><p class="muted">Payment mode: ${escapeHtml(row.payment_mode || "Not specified")}</p></section><div class="bottom-actions"><button class="btn primary" id="downloadPdf">Download PDF ↓</button><a class="btn outline" href="#create">Create another invoice</a><a href="#history">Invoice history</a></div>`;
-  el("downloadPdf").addEventListener("click", async () => {
-    try { const result = await api(`/api/invoices/${encodeURIComponent(id)}/pdf`); const url = URL.createObjectURL(await result.blob()); const link = document.createElement("a"); link.href = url; link.download = `${row.invoice_no}.pdf`; link.click(); URL.revokeObjectURL(url); }
+  el("detailView").innerHTML = `<div class="detail-head"><div><p class="eyebrow">INVOICE</p><h1>${escapeHtml(row.invoice_no)}</h1><p>${escapeHtml(row.client_name)} · ${escapeHtml(row.invoice_date)}</p></div><span class="status ${statusClass(row.payment_status)}">${escapeHtml(row.payment_status)}</span></div><section class="panel"><div class="detail-summary"><div><span>Client</span><b>${escapeHtml(row.client_name)}</b><small>${escapeHtml(row.client_phone)} · ${escapeHtml(row.client_address)}</small></div><div><span>Total amount</span><b class="amount">${money(row.total)}</b></div></div><div class="section-title">Invoice items</div><div class="table-wrap"><table><thead><tr><th>Service</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${items.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.qty)}</td><td>${money(item.rate)}</td><td>${money(Number(item.qty) * Number(item.rate))}</td></tr>`).join("")}</tbody></table></div><div class="totals-text"><p>Subtotal <b>${money(row.subtotal)}</b></p><p>Advance received <b>${money(row.advance_received)}</b></p><p>Discount <b>${money(row.discount)}</b></p><p class="total-line">Total <b>${money(row.total)}</b></p></div><p class="muted">Payment mode: ${escapeHtml(row.payment_mode || "Not specified")}</p></section><div class="bottom-actions"><button class="btn primary" id="downloadImage">Download invoice image ↓</button><a class="btn outline" href="#create">Create another invoice</a><a href="#history">Invoice history</a></div>`;
+  el("downloadImage").addEventListener("click", async () => {
+    try { await downloadInvoiceImage(id, row.invoice_no); }
     catch (error) { notify(error.message, "error"); }
   });
 }
