@@ -76,11 +76,11 @@ async function showInvoice(id) {
 }
 async function renderRoute() {
   clearNotice(); if (!currentUser) return;
-  el("homeView").hidden = true; el("historyView").hidden = true; el("detailView").hidden = true;
+  el("homeView").hidden = true; el("historyView").hidden = true; el("profileView").hidden = true; el("detailView").hidden = true;
   const route = location.hash.replace(/^#/, "") || "create";
   try {
     if (route.startsWith("invoice/")) { await showInvoice(decodeURIComponent(route.slice(8))); el("detailView").hidden = false; }
-    else if (route === "history") { await loadInvoices(); el("historyView").hidden = false; }
+    else if (route === "profile") { const metadata = currentUser.user_metadata || {}; const displayName = metadata.full_name || metadata.name || "Your account"; const createdAt = currentUser.created_at ? new Date(currentUser.created_at).toLocaleDateString() : "Not available"; el("profileView").innerHTML = `<div class="detail-head"><div><p class="eyebrow">ACCOUNT</p><h1>Profile</h1><p>Your signed-in Invoice Studio account.</p></div></div><section class="panel profile-card"><div class="profile-avatar" aria-hidden="true">${escapeHtml((currentUser.email || "A").slice(0, 1).toUpperCase())}</div><div class="profile-info"><h2>${escapeHtml(displayName)}</h2><p>${escapeHtml(currentUser.email || "Email unavailable")}</p></div><div class="profile-details"><div><span>Email</span><b>${escapeHtml(currentUser.email || "Not available")}</b></div><div><span>Account created</span><b>${escapeHtml(createdAt)}</b></div></div></section>`; el("profileView").hidden = false; }    else if (route === "history") { await loadInvoices(); el("historyView").hidden = false; }
     else { await loadInvoices(); resetForm(); el("homeView").hidden = false; }
   } catch (error) { notify(error.message, "error"); el("homeView").hidden = false; }
 }
